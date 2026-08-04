@@ -4,14 +4,14 @@ import * as bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  const adminEmail = 'i@gmail.com';
+  const adminEmail = 'izak@gmail.com';
   const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
   if (existing) {
     console.log('Admin already exists, skipping seed.');
     return;
   }
 
-  const hashedPassword = await bcrypt.hash('izak7901', 12);
+  const hashedPassword = await bcrypt.hash('izak', 12);
 
   const admin = await prisma.user.create({
     data: {

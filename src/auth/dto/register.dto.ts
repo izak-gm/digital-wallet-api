@@ -15,13 +15,13 @@ export class RegisterDto {
   })
   password!: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Alice' })
   @IsString()
   @MinLength(2)
   @MaxLength(50)
   firstName!: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Wanjiru' })
   @IsString()
   @MinLength(2)
   @MaxLength(50)

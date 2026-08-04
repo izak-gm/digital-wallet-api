@@ -2,15 +2,14 @@ import {
   Injectable,
   ConflictException,
   UnauthorizedException,
-} from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
-import * as bcrypt from "bcryptjs";
-import { PrismaService } from "../prisma/prisma.service";
-import { RegisterDto } from "./dto/register.dto";
-import { LoginDto } from "./dto/login.dto";
-import { JwtPayload } from "./interfaces/jwt-payload.interface";
-import { Role } from "../common/enums/role.enum";
-import { error } from "console";
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcryptjs';
+import { PrismaService } from '../prisma/prisma.service';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
+import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { Role } from '../common/enums/role.enum';
 
 const SALT_ROUNDS = 12;
 
@@ -22,11 +21,9 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) {
-      throw new ConflictException("Email is already registered");
+      throw new ConflictException('Email is already registered');
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
@@ -47,7 +44,7 @@ export class AuthService {
         data: {
           userId: createdUser.id,
           balance: 0,
-          currency: "KES",
+          currency: 'KES',
         },
       });
 
@@ -67,16 +64,14 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (!user || !user.isActive) {
-      throw new UnauthorizedException("Invalid credentials");
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const passwordMatches = await bcrypt.compare(dto.password, user.password);
     if (!passwordMatches) {
-      throw new UnauthorizedException("Invalid credentials");
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const tokens = await this.issueTokens({
@@ -98,21 +93,14 @@ export class AuthService {
         secret: process.env.JWT_REFRESH_SECRET,
       });
     } catch (err: any) {
-      console.log(error)
-      if (err?.name === "TokenExpiredError") {
-        throw new UnauthorizedException(
-          "Refresh token expired, please log in again",
-        );
+      if (err?.name === 'TokenExpiredError') {
+        throw new UnauthorizedException('Refresh token expired, please log in again');
       }
-      throw new UnauthorizedException("Invalid refresh token");
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     const storedTokens = await this.prisma.refreshToken.findMany({
-      where: {
-        userId: payload.sub,
-        revoked: false,
-        expiresAt: { gt: new Date() },
-      },
+      where: { userId: payload.sub, revoked: false, expiresAt: { gt: new Date() } },
     });
 
     let matchedTokenId: string | null = null;
@@ -125,16 +113,12 @@ export class AuthService {
     }
 
     if (!matchedTokenId) {
-      throw new UnauthorizedException(
-        "Refresh token not recognized (may be reused/revoked)",
-      );
+      throw new UnauthorizedException('Refresh token not recognized (may be reused/revoked)');
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-    });
+    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user || !user.isActive) {
-      throw new UnauthorizedException("User no longer exists or is inactive");
+      throw new UnauthorizedException('User no longer exists or is inactive');
     }
 
     // Rotate: revoke used token, issue new pair
@@ -157,18 +141,18 @@ export class AuthService {
       where: { userId, revoked: false },
       data: { revoked: true },
     });
-    return { message: "Logged out successfully" };
+    return { message: 'Logged out successfully' };
   }
 
   private async issueTokens(payload: JwtPayload) {
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_ACCESS_SECRET,
-      expiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? "1d",
+      expiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
     });
 
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_REFRESH_SECRET,
-      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d",
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
     });
 
     const hashedToken = await bcrypt.hash(refreshToken, SALT_ROUNDS);
@@ -187,7 +171,6 @@ export class AuthService {
   }
 
   private sanitizeUser(user: any) {
-    // This fuction extracts the password from the user never returning the user
     const { password, ...safe } = user;
     return safe;
   }

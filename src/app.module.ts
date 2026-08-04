@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { WalletsModule } from './wallets/wallets.module';
 import { TransactionsModule } from './transactions/transactions.module';
+import { MpesaModule } from './mpesa/mpesa.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { AppController } from './app.controller';
@@ -26,6 +27,7 @@ import { AppController } from './app.controller';
     UsersModule,
     WalletsModule,
     TransactionsModule,
+    MpesaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

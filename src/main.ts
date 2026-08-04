@@ -32,7 +32,7 @@ async function bootstrap() {
 
   // API versioning + prefix
   app.setGlobalPrefix('api');
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' }); // controls the version for the api "/v1"
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
   // Swagger / OpenAPI docs
   const swaggerConfig = new DocumentBuilder()
@@ -53,6 +53,5 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
-
 }
 bootstrap();

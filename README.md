@@ -52,6 +52,12 @@ npm run start:dev
 API will be live at `http://localhost:3000/api/v1`.
 Interactive Swagger docs: `http://localhost:3000/api/docs` (use "Authorize" with an access token to test protected routes).
 
+## Frontend
+
+The frontend (React + TypeScript + MUI) is a **separate, independently deployable project** — it only talks to this API over HTTP via `VITE_API_BASE_URL`. It is not bundled in this repo.
+
+Set `CORS_ORIGIN` in `.env` to the frontend's origin (e.g. `http://localhost:5173` for local dev) so browser requests from it are allowed.
+
 ## Project Structure
 
 ```
@@ -102,9 +108,20 @@ All routes are prefixed `/api/v1`. 🔓 = public, 🔒 = requires `Authorization
 | Method | Path | Access | Body |
 |---|---|---|---|
 | GET | `/wallets/me` | 🔒 | — |
-| POST | `/wallets/deposit` | 🔒 | `{ amount, description? }` |
-| POST | `/wallets/withdraw` | 🔒 | `{ amount, description? }` |
+| POST | `/wallets/deposit` | 🔒 | `{ amount, description? }` — internal, immediate |
+| POST | `/wallets/withdraw` | 🔒 | `{ amount, description? }` — internal, immediate |
 | POST | `/wallets/transfer` | 🔒 | `{ recipientEmail, amount, description? }` |
+| POST | `/wallets/deposit/mpesa` | 🔒 | `{ phoneNumber, amount, description? }` — STK push, async |
+| POST | `/wallets/withdraw/mpesa` | 🔒 | `{ phoneNumber, amount, description? }` — B2C payout, async |
+
+### M-Pesa (Daraja) — internal webhooks
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/mpesa/stk-callback` | 🔓 | Safaricom calls this to confirm a deposit |
+| POST | `/mpesa/b2c-result` | 🔓 | Safaricom calls this to confirm a withdrawal payout |
+| POST | `/mpesa/b2c-timeout` | 🔓 | Safaricom calls this if `b2c-result` wasn't reachable in time |
+
+These three are hidden from Swagger (`@ApiExcludeController`) since they're not part of the public API surface — Safaricom calls them directly, never your frontend.
 
 ### Transactions
 | Method | Path | Access | Query |
@@ -148,6 +165,43 @@ curl -s -X POST $BASE/wallets/transfer -H "Authorization: Bearer $ACCESS" \
 # Transaction history
 curl -s $BASE/transactions -H "Authorization: Bearer $ACCESS"
 ```
+
+## M-Pesa (Daraja) setup
+
+### 1. Get sandbox credentials
+Register at [Safaricom's Daraja portal](https://developer.safaricom.co.ke), create an app, and grab:
+- Consumer Key / Secret
+- The sandbox test shortcode (`174379`) and Lipa Na M-Pesa passkey (published on the Daraja docs)
+- For B2C: initiator name, initiator password → used to generate `MPESA_SECURITY_CREDENTIAL` (encrypted with Safaricom's public cert — see their B2C docs for the exact OpenSSL command)
+
+### 2. Expose your local server to the internet
+Safaricom's servers must be able to reach your callback URLs — `localhost` won't work. Use a tunnel in local dev:
+
+```bash
+ngrok http 3000
+# then set MPESA_CALLBACK_BASE_URL=https://<your-ngrok-id>.ngrok-free.app/api/v1/mpesa
+```
+
+### 3. Fill in `.env`
+All the `MPESA_*` variables in `.env.example` — see that file for the full list.
+
+### 4. Test with sandbox test numbers
+Safaricom's sandbox accepts specific test MSISDNs for STK Push (documented on the Daraja portal) — real phone numbers won't receive a prompt in sandbox mode.
+
+### How the async flow actually works
+
+Deposits and withdrawals via M-Pesa are **not immediate** — STK Push and B2C are asynchronous APIs:
+
+1. `POST /wallets/deposit/mpesa` → prompts the customer's phone, creates a `PENDING` transaction, returns immediately. **The wallet balance has not changed yet.**
+2. Customer enters their M-Pesa PIN → Safaricom calls `POST /mpesa/stk-callback` on your server, seconds later
+3. Only then does the wallet actually get credited (`WalletsService.confirmMpesaDeposit`)
+4. Your frontend should poll `GET /transactions/:id` (or add a websocket push) until `status` moves from `PENDING` to `SUCCESS`/`FAILED`
+
+Withdrawals work in reverse — funds are **reserved (debited) immediately** at initiation so the same balance can't be withdrawn twice while the B2C payout is in flight, then automatically refunded if `POST /mpesa/b2c-result` (or the `b2c-timeout` fallback) reports failure.
+
+### Production security note
+
+`/mpesa/*` endpoints are `@Public()` because Safaricom can't send your app's JWT — but `@Public()` only removes the auth requirement, it is **not** a security boundary on its own. In production, restrict these routes at your reverse proxy/firewall to Safaricom's published IP ranges (see the Daraja docs), and treat any callback payload as untrusted input until you've cross-checked it — the `metadata` JSON field on `Transaction` stores the raw callback for exactly this kind of audit/dispute resolution.
 
 ## Design notes / why things are built this way
 

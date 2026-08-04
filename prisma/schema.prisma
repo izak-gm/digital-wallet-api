@@ -80,6 +80,13 @@ model Transaction {
   reference       String            @unique @default(uuid())
   description     String?
 
+  // M-Pesa Daraja tracking
+  channel           TransactionChannel @default(INTERNAL)
+  phoneNumber       String?
+  externalRef       String?            // CheckoutRequestID (STK) or ConversationID (B2C)
+  merchantRequestId String?            // MerchantRequestID (STK only)
+  metadata          Json?              // raw callback payload, kept for audits/disputes
+
   sourceWalletId      String?
   sourceWallet        Wallet?  @relation("SourceWallet", fields: [sourceWalletId], references: [id])
 
@@ -87,8 +94,16 @@ model Transaction {
   destinationWallet   Wallet?  @relation("DestinationWallet", fields: [destinationWalletId], references: [id])
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([sourceWalletId])
   @@index([destinationWalletId])
+  @@index([externalRef])
   @@map("transactions")
+}
+
+enum TransactionChannel {
+  INTERNAL
+  MPESA_STK
+  MPESA_B2C
 }
