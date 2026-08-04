@@ -96,7 +96,6 @@ export class MpesaService {
     const token = await this.getAccessToken();
     const shortcode = process.env.MPESA_SHORTCODE;
     const passkey = process.env.MPESA_PASSKEY;
-    this.logger.log(shortcode,passkey)
     const timestamp = this.timestamp();
     const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString(
       "base64",
