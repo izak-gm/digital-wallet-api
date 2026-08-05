@@ -11,7 +11,7 @@ import { WalletsService } from '../wallets/wallets.service';
  * Safaricom's published IP ranges (see Daraja docs). @Public() only means
  * "no JWT required" — it is not a substitute for that IP allowlist.
  */
-// @ApiExcludeController() // internal webhook, not part of the public API surface
+@ApiExcludeController() // internal webhook, not part of the public API surface
 @Controller({ path: 'mpesa', version: '1' })
 export class MpesaController {
   private readonly logger = new Logger('MpesaCallback');
