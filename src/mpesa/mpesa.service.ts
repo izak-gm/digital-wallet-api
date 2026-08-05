@@ -53,10 +53,6 @@ export class MpesaService {
 
     const consumerKey = process.env.MPESA_CONSUMER_KEY;
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
-    this.logger.log({
-      keyLoaded: !!process.env.MPESA_CONSUMER_KEY,
-      secretLoaded: !!process.env.MPESA_CONSUMER_SECRET,
-    });
     const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString(
       "base64",
     );
@@ -66,8 +62,6 @@ export class MpesaService {
         params: { grant_type: "client_credentials" },
         headers: { Authorization: `Basic ${auth}` },
       });
-      this.logger.log(data);
-
       this.token = data.access_token;
       this.tokenExpiresAt = Date.now() + (Number(data.expires_in) - 60) * 1000;
       return this.token!;
@@ -106,7 +100,6 @@ export class MpesaService {
       phoneNumber,
     });
     try {
-      this.logger.warn("Entering danger zone")
       const { data } = await this.http.post(
         "/mpesa/stkpush/v1/processrequest",
         {
