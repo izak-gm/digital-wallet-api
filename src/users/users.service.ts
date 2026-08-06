@@ -2,10 +2,16 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../common/enums/role.enum';
+import { EmailService } from '@/email/email.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly emailService: EmailService
+
+  ) { }
+
 
   async findById(id: string) {
     const user = await this.prisma.user.findUnique({
@@ -64,10 +70,42 @@ export class UsersService {
       data: { userId, code, expiresAt },
     });
 
-    // eslint-disable-next-line no-console
-    console.log(`[email-verify] code for ${user.email}: ${code} (expires in 15 min)`);
 
-    return { message: 'Verification code sent to your email' };
+
+  await this.emailService.sendEmail(
+    user.email,
+    "Verify Your Email",
+    `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+        <h2>Email Verification</h2>
+
+        <p>Hello <strong>${user.firstName}</strong>,</p>
+
+        <p>Your verification code is:</p>
+
+        <h1
+          style="
+            text-align:center;
+            letter-spacing:10px;
+            color:#2563eb;
+          "
+        >
+          ${code}
+        </h1>
+
+        <p>This code expires in <strong>15 minutes</strong>.</p>
+
+        <p>
+          If you didn't request this code, someone requested for email verification.
+          Please secure you account or otherwise report.
+        </p>
+      </div>
+    `,
+  );
+
+  return {
+    message: "Verification code sent to your email",
+  };
   }
 
   async verifyEmail(userId: string, code: string) {
