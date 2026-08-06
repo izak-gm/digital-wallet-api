@@ -13,6 +13,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { AppController } from './app.controller';
 import { EmailModule } from './email/email.module';
 import { MailerModule } from '@nestjs-modules/mailer';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   controllers: [AppController],
@@ -48,6 +49,7 @@ import { MailerModule } from '@nestjs-modules/mailer';
     TransactionsModule,
     MpesaModule,
     EmailModule,
+    ReportsModule
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
