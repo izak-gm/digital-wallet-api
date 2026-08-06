@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../common/enums/role.enum';
 import { UpdateRoleDto } from './dto/update-role.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 
 @ApiTags('Users')
 @ApiBearerAuth('access-token')
@@ -16,6 +17,18 @@ export class UsersController {
   @Get('me')
   getProfile(@CurrentUser('userId') userId: string) {
     return this.usersService.findById(userId);
+  }
+
+  @ApiOperation({ summary: 'Send a 6-digit email verification code to the current user' })
+  @Post('me/verify-email/request')
+  requestEmailVerification(@CurrentUser('userId') userId: string) {
+    return this.usersService.requestEmailVerification(userId);
+  }
+
+  @ApiOperation({ summary: 'Confirm the current user\'s email with the code sent to it' })
+  @Post('me/verify-email/confirm')
+  confirmEmailVerification(@CurrentUser('userId') userId: string, @Body() dto: VerifyEmailDto) {
+    return this.usersService.verifyEmail(userId, dto.code);
   }
 
   @ApiOperation({ summary: '[ADMIN] List all users' })
