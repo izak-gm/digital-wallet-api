@@ -1,5 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, IsPositive } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsNumber, IsOptional, IsString, IsPositive } from "class-validator";
 
 export class WithdrawDto {
   @ApiProperty({ example: 500, minimum: 0.01 })
@@ -7,7 +7,7 @@ export class WithdrawDto {
   @IsPositive()
   amount!: number;
 
-  @ApiPropertyOptional({ example: 'Cash withdrawal' })
+  @ApiPropertyOptional({ example: "Cash withdrawal" })
   @IsOptional()
   @IsString()
   description?: string;

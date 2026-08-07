@@ -1,5 +1,5 @@
-import { Injectable, Logger, BadGatewayException } from '@nestjs/common';
-import axios, { AxiosInstance } from 'axios';
+import { Injectable, Logger, BadGatewayException } from "@nestjs/common";
+import axios, { AxiosInstance } from "axios";
 
 export interface StkPushResult {
   MerchantRequestID: string;
@@ -117,7 +117,7 @@ export class MpesaService {
         },
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      this.logger.log(data)
+      this.logger.log(data);
       return data;
     } catch (err) {
       this.logger.error(

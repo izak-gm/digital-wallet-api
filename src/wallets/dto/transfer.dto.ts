@@ -1,8 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNumber, IsOptional, IsString, IsPositive } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  IsEmail,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsPositive,
+} from "class-validator";
 
 export class TransferDto {
-  @ApiProperty({ example: 'bob@example.com' })
+  @ApiProperty({ example: "bob@example.com" })
   @IsEmail()
   recipientEmail!: string;
 
@@ -11,7 +17,7 @@ export class TransferDto {
   @IsPositive()
   amount!: number;
 
-  @ApiPropertyOptional({ example: 'Lunch money' })
+  @ApiPropertyOptional({ example: "Lunch money" })
   @IsOptional()
   @IsString()
   description?: string;
