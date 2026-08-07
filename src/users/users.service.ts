@@ -1,24 +1,26 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { randomInt } from 'crypto';
-import { PrismaService } from '../prisma/prisma.service';
-import { Role } from '../common/enums/role.enum';
-import { EmailService } from '@/email/email.service';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from "@nestjs/common";
+import { randomInt } from "crypto";
+import { PrismaService } from "../prisma/prisma.service";
+import { Role } from "../common/enums/role.enum";
+import { EmailService } from "@/email/email.service";
 
 @Injectable()
 export class UsersService {
   constructor(
     private prisma: PrismaService,
-    private readonly emailService: EmailService
-
-  ) { }
-
+    private readonly emailService: EmailService,
+  ) {}
 
   async findById(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
       include: { wallet: true },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException("User not found");
     const { password, ...safe } = user;
     return safe;
   }
@@ -26,7 +28,7 @@ export class UsersService {
   async findAll() {
     const users = await this.prisma.user.findMany({
       include: { wallet: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
     return users.map(({ password, ...safe }) => safe);
   }
@@ -58,9 +60,9 @@ export class UsersService {
    */
   async requestEmailVerification(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException("User not found");
     if (user.emailVerified) {
-      throw new BadRequestException('Email is already verified');
+      throw new BadRequestException("Email is already verified");
     }
 
     const code = String(randomInt(100000, 999999));
@@ -70,12 +72,10 @@ export class UsersService {
       data: { userId, code, expiresAt },
     });
 
-
-
-  await this.emailService.sendEmail(
-    user.email,
-    "Verify Your Email",
-    `
+    await this.emailService.sendEmail(
+      user.email,
+      "Verify Your Email",
+      `
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
         <h2>Email Verification</h2>
 
@@ -101,20 +101,20 @@ export class UsersService {
         </p>
       </div>
     `,
-  );
+    );
 
-  return {
-    message: "Verification code sent to your email",
-  };
+    return {
+      message: "Verification code sent to your email",
+    };
   }
 
   async verifyEmail(userId: string, code: string) {
     const record = await this.prisma.emailVerificationCode.findFirst({
       where: { userId, code, usedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
     if (!record) {
-      throw new BadRequestException('Invalid or expired verification code');
+      throw new BadRequestException("Invalid or expired verification code");
     }
 
     await this.prisma.$transaction([
@@ -128,6 +128,6 @@ export class UsersService {
       }),
     ]);
 
-    return { message: 'Email verified successfully' };
+    return { message: "Email verified successfully" };
   }
 }

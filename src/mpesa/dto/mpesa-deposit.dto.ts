@@ -1,14 +1,20 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsPositive, IsString, Matches } from 'class-validator';
+import { ApiProperty } from "@nestjs/swagger";
+import {
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+} from "class-validator";
 
 export class MpesaDepositDto {
   @ApiProperty({
-    example: '254712345678',
-    description: 'M-Pesa registered phone number in 2547XXXXXXXX format',
+    example: "254712345678",
+    description: "M-Pesa registered phone number in 2547XXXXXXXX format",
   })
   @IsString()
   @Matches(/^254[17]\d{8}$/, {
-    message: 'Phone number must be in the format 2547XXXXXXXX or 2541XXXXXXXX',
+    message: "Phone number must be in the format 2547XXXXXXXX or 2541XXXXXXXX",
   })
   phoneNumber!: string;
 

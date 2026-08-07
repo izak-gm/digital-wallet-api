@@ -41,8 +41,22 @@ model User {
   wallet        Wallet?
   refreshTokens RefreshToken[]
   verificationCodes EmailVerificationCode[]
+  passwordResetCodes PasswordResetCode[]
 
   @@map("users")
+}
+
+model PasswordResetCode {
+  id        String    @id @default(uuid())
+  code      String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_codes")
 }
 
 model EmailVerificationCode {

@@ -1,8 +1,8 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { MpesaController } from './mpesa.controller';
-import { MpesaService } from './mpesa.service';
+import { Test, TestingModule } from "@nestjs/testing";
+import { MpesaController } from "./mpesa.controller";
+import { MpesaService } from "./mpesa.service";
 
-describe('MpesaController', () => {
+describe("MpesaController", () => {
   let controller: MpesaController;
 
   beforeEach(async () => {
@@ -14,7 +14,7 @@ describe('MpesaController', () => {
     controller = module.get<MpesaController>(MpesaController);
   });
 
-  it('should be defined', () => {
+  it("should be defined", () => {
     expect(controller).toBeDefined();
   });
 });

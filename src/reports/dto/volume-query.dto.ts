@@ -1,9 +1,9 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
+import { ApiPropertyOptional } from "@nestjs/swagger";
+import { IsEnum, IsOptional } from "class-validator";
 
 export enum VolumePeriod {
-  DAILY = 'daily',
-  WEEKLY = 'weekly',
+  DAILY = "daily",
+  WEEKLY = "weekly",
 }
 
 export class VolumeQueryDto {
