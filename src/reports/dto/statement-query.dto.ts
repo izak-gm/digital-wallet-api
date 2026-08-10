@@ -1,5 +1,13 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsDateString, IsOptional } from "class-validator";
+import { IsDateString, IsEnum, IsOptional, IsInt, Min, Max } from "class-validator";
+import { Type } from "class-transformer";
+
+export enum StatementTransactionType {
+  DEPOSIT = "DEPOSIT",
+  WITHDRAWAL = "WITHDRAWAL",
+  TRANSFER_IN = "TRANSFER_IN",
+  TRANSFER_OUT = "TRANSFER_OUT",
+}
 
 export class StatementQueryDto {
   @ApiPropertyOptional({
@@ -17,4 +25,24 @@ export class StatementQueryDto {
   @IsOptional()
   @IsDateString()
   to?: string;
+
+  @ApiPropertyOptional({ enum: StatementTransactionType })
+  @IsOptional()
+  @IsEnum(StatementTransactionType)
+  type?: StatementTransactionType;
+
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ example: 20, default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
 }

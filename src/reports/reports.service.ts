@@ -25,23 +25,29 @@ export class ReportsService {
      USER REPORTS
      ────────────────────────────────────────────────────────── */
 
-  async getUserStatement(userId: string, from?: string, to?: string) {
+  async getUserStatement(
+    userId: string,
+    from?: string,
+    to?: string,
+    type?: string,
+    page = 1,
+    limit = 20,
+  ) {
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     if (!wallet) throw new NotFoundException("Wallet not found");
 
     const { from: fromDate, to: toDate } = this.resolveRange(from, to);
+    const walletFilter = { OR: [{ sourceWalletId: wallet.id }, { destinationWalletId: wallet.id }] };
 
-    const txsInRange = await this.prisma.transaction.findMany({
-      where: {
-        OR: [{ sourceWalletId: wallet.id }, { destinationWalletId: wallet.id }],
-        createdAt: { gte: fromDate, lte: toDate },
-      },
+    // Full range, unfiltered by type — these are wallet-level facts and
+    // shouldn't shift just because the person is viewing "deposits only".
+    const allTxsInRange = await this.prisma.transaction.findMany({
+      where: { ...walletFilter, createdAt: { gte: fromDate, lte: toDate } },
       orderBy: { createdAt: "asc" },
     });
 
-    // Opening balance = current balance minus every SUCCESS movement that happened within the range
     let openingBalance = new Prisma.Decimal(wallet.balance);
-    for (const tx of txsInRange) {
+    for (const tx of allTxsInRange) {
       if (tx.status !== "SUCCESS") continue;
       const isInflow = tx.destinationWalletId === wallet.id;
       openingBalance = isInflow
@@ -49,13 +55,27 @@ export class ReportsService {
         : openingBalance.plus(tx.amount);
     }
 
-    const successful = txsInRange.filter((t) => t.status === "SUCCESS");
+    const successful = allTxsInRange.filter((t) => t.status === "SUCCESS");
     const totalIn = successful
       .filter((t) => t.destinationWalletId === wallet.id)
       .reduce((sum, t) => sum.plus(t.amount), new Prisma.Decimal(0));
     const totalOut = successful
       .filter((t) => t.sourceWalletId === wallet.id)
       .reduce((sum, t) => sum.plus(t.amount), new Prisma.Decimal(0));
+
+    // Type-filtered, paginated list — this is what the table/CSV/PDF show.
+    const listWhere: any = { ...walletFilter, createdAt: { gte: fromDate, lte: toDate } };
+    if (type) listWhere.type = type;
+
+    const [pagedTxs, filteredCount] = await this.prisma.$transaction([
+      this.prisma.transaction.findMany({
+        where: listWhere,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.transaction.count({ where: listWhere }),
+    ]);
 
     return {
       period: { from: fromDate.toISOString(), to: toDate.toISOString() },
@@ -65,20 +85,54 @@ export class ReportsService {
       totalIn: totalIn.toFixed(2),
       totalOut: totalOut.toFixed(2),
       netChange: totalIn.minus(totalOut).toFixed(2),
-      transactionCount: txsInRange.length,
-      transactions: txsInRange,
+      transactionCount: allTxsInRange.length,
+      transactions: pagedTxs,
+      meta: {
+        total: filteredCount,
+        page,
+        limit,
+        totalPages: Math.ceil(filteredCount / limit) || 1,
+      },
     };
+  }
+
+  /**
+   * Full (unpaginated) filtered transaction list — used by CSV/PDF export
+   * so downloads always reflect every matching row for the filter, not
+   * just whatever page the table happens to be showing.
+   */
+  private async getFilteredTransactionsForExport(
+    userId: string,
+    from?: string,
+    to?: string,
+    type?: string,
+  ) {
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (!wallet) throw new NotFoundException("Wallet not found");
+
+    const { from: fromDate, to: toDate } = this.resolveRange(from, to);
+    const where: any = {
+      OR: [{ sourceWalletId: wallet.id }, { destinationWalletId: wallet.id }],
+      createdAt: { gte: fromDate, lte: toDate },
+    };
+    if (type) where.type = type;
+
+    return this.prisma.transaction.findMany({ where, orderBy: { createdAt: "desc" } });
   }
 
   async getUserStatementCsv(
     userId: string,
     from?: string,
     to?: string,
+    type?: string,
   ): Promise<string> {
-    const statement = await this.getUserStatement(userId, from, to);
-    const header =
-      "Date,Type,Status,Channel,Amount,Balance After,Description,Reference";
-    const rows = statement.transactions.map((t) =>
+    const [summary, transactions] = await Promise.all([
+      this.getUserStatement(userId, from, to, undefined, 1, 1), // just for the summary numbers
+      this.getFilteredTransactionsForExport(userId, from, to, type),
+    ]);
+
+    const header = "Date,Type,Status,Channel,Amount,Balance After,Description,Reference";
+    const rows = transactions.map((t) =>
       [
         t.createdAt.toISOString(),
         t.type,
@@ -90,16 +144,32 @@ export class ReportsService {
         t.reference,
       ].join(","),
     );
-    return [header, ...rows].join("\n");
+
+    const summaryLines = [
+      `Statement period,${summary.period.from.slice(0, 10)} to ${summary.period.to.slice(0, 10)}`,
+      type ? `Filtered by type,${type}` : "Filtered by type,All",
+      `Opening balance,${summary.currency} ${summary.openingBalance}`,
+      `Closing balance,${summary.currency} ${summary.closingBalance}`,
+      `Total in,${summary.currency} ${summary.totalIn}`,
+      `Total out,${summary.currency} ${summary.totalOut}`,
+      `Net change,${summary.currency} ${summary.netChange}`,
+      "",
+    ];
+
+    return [...summaryLines, header, ...rows].join("\n");
   }
 
   async getUserStatementPdf(
     userId: string,
     from?: string,
     to?: string,
+    type?: string,
   ): Promise<Buffer> {
-    const statement = await this.getUserStatement(userId, from, to);
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const [statement, transactions, user] = await Promise.all([
+      this.getUserStatement(userId, from, to, undefined, 1, 1), // just for the summary numbers
+      this.getFilteredTransactionsForExport(userId, from, to, type),
+      this.prisma.user.findUnique({ where: { id: userId } }),
+    ]);
 
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ margin: 40, size: "A4" });
@@ -116,7 +186,8 @@ export class ReportsService {
         .text(`${user?.firstName} ${user?.lastName} · ${user?.email}`)
         .text(
           `Period: ${statement.period.from.slice(0, 10)} to ${statement.period.to.slice(0, 10)}`,
-        );
+        )
+        .text(`Filtered by type: ${type ?? "All"}`);
       doc.moveDown(1);
 
       doc.fillColor("#000").fontSize(11);
@@ -151,7 +222,7 @@ export class ReportsService {
       doc.moveDown(0.5);
       doc.fillColor("#000");
 
-      statement.transactions.forEach((tx) => {
+      transactions.forEach((tx) => {
         const y = doc.y;
         if (y > 760) doc.addPage();
         doc.fontSize(8.5);
